@@ -1,0 +1,604 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Parcours Interactif — Sourate Al‑Ikhlâs (style Duolingo)</title>
+  <style>
+    :root{
+      --bg:#0f172a;        /* slate-900 */
+      --panel:#111827;     /* gray-900 */
+      --muted:#334155;     /* slate-700 */
+      --text:#e5e7eb;      /* gray-200 */
+      --accent:#22c55e;    /* green-500 */
+      --accent-2:#3b82f6;  /* blue-500 */
+      --warn:#f59e0b;      /* amber-500 */
+      --danger:#ef4444;    /* red-500 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+      background:linear-gradient(180deg,#0b1229 0%, #0f172a 60%, #0b1229 100%);
+      color:var(--text);
+    }
+    .container{max-width:960px; margin:0 auto; padding:20px}
+    header{
+      position:sticky; top:0; z-index:10;
+      background:rgba(15,23,42,.85); backdrop-filter:blur(6px);
+      border-bottom:1px solid #1f2937;
+    }
+    .hud{
+      display:flex; align-items:center; gap:12px; padding:12px 20px; flex-wrap:wrap;
+    }
+    .pill{display:inline-flex; align-items:center; gap:8px; background:#1f2937; padding:8px 12px; border-radius:999px; font-weight:600}
+    .pill i{font-style:normal; font-weight:900}
+    .xp{color:var(--accent)}
+    .lives{color:#f87171}
+    .streak{color:#fbbf24}
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      background:var(--accent-2); color:white; border:none; border-radius:12px;
+      padding:14px 18px; font-weight:700; cursor:pointer; min-width:44px; min-height:44px;
+      box-shadow:0 8px 16px rgba(59,130,246,.2);
+    }
+    .btn.secondary{background:#374151}
+    .btn.success{background:var(--accent)}
+    .btn.warn{background:var(--warn)}
+    .btn.danger{background:var(--danger)}
+    .card{
+      background:linear-gradient(180deg,#0f172a,#0c1227);
+      border:1px solid #1f2937; border-radius:18px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,.25);
+    }
+    h1,h2,h3{margin:6px 0 12px}
+    h1{font-size:clamp(28px,5vw,40px)}
+    h2{font-size:clamp(22px,4vw,28px)}
+    h3{font-size:clamp(18px,3.5vw,22px)}
+    p{line-height:1.6; color:#d1d5db}
+    .grid{display:grid; gap:16px}
+    .grid.cols-2{grid-template-columns:repeat(2,1fr)}
+    .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:740px){ .grid.cols-2,.grid.cols-3{grid-template-columns:1fr} }
+    .level-card{transition:transform .15s ease, box-shadow .2s}
+    .level-card:hover{transform:translateY(-3px); box-shadow:0 16px 36px rgba(0,0,0,.35)}
+    .muted{color:#94a3b8}
+    .progress{
+      height:10px; background:#1f2937; border-radius:999px; overflow:hidden; border:1px solid #243041;
+    }
+    .bar{height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#84cc16); transition:width .3s ease}
+    .item{padding:16px; border:1px dashed #2a3650; border-radius:12px; margin:10px 0}
+    .options{display:grid; gap:10px; margin-top:8px}
+    .option{background:#1f2937; padding:12px; border-radius:12px; border:1px solid #273142; cursor:pointer; font-weight:600}
+    .option:hover{border-color:#3b82f6}
+    .option.correct{border-color:#22c55e; background:rgba(34,197,94,.08)}
+    .option.wrong{border-color:#ef4444; background:rgba(239,68,68,.08)}
+    .feedback{margin-top:10px; padding:10px; border-radius:10px; display:none}
+    .feedback.ok{background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.4)}
+    .feedback.no{background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.4)}
+    .hidden{display:none !important}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:#0b1022; border:1px solid #273142; border-radius:6px; padding:2px 6px}
+    .tag{display:inline-block; padding:6px 10px; border:1px solid #223148; border-radius:999px; background:#0c1227; color:#cbd5e1; font-weight:600}
+    .dropzones{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+    .zone{border:2px dashed #2a3650; border-radius:14px; padding:12px; min-height:120px}
+    .drag{display:inline-block; padding:8px 12px; background:#1f2937; border:1px solid #2a3650; border-radius:10px; margin:6px; cursor:grab}
+    .center{text-align:center}
+    .badge{display:inline-flex; align-items:center; gap:10px; background:#0b1022; border:1px solid #273142; padding:10px 14px; border-radius:999px; font-weight:700}
+    .toast{
+      position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+      background:#0b1022; border:1px solid #273142; padding:12px 16px; border-radius:12px; display:none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hud container">
+      <div class="pill xp">XP&nbsp;<i id="xp">0</i></div>
+      <div class="pill lives">❤&nbsp;<i id="lives">3</i></div>
+      <div class="pill streak">🔥 Streak&nbsp;<i id="streak">0</i></div>
+      <button class="btn secondary" id="btnProfile">Profil</button>
+    </div>
+  </header>
+
+  <main class="container" id="app">
+
+    <!-- HOME -->
+    <section id="screen-home" class="card">
+      <h1>Parcours — Sourate Al‑Ikhlâs</h1>
+      <p class="muted">Apprends à purifier ton <b>Tawhîd</b> et à connaître Allah comme <b>Unique</b> — au format interactif, inspiré de Duolingo.</p>
+      <div class="grid cols-3">
+        <div class="tag">Mobile‑first</div>
+        <div class="tag">Feedback immédiat</div>
+        <div class="tag">Badges & XP</div>
+      </div>
+      <div style="height:12px"></div>
+      <button class="btn" id="start">Commencer</button>
+    </section>
+
+    <!-- LEVELS -->
+    <section id="screen-levels" class="hidden">
+      <h2>Choisis un niveau</h2>
+      <div id="levels" class="grid cols-2"></div>
+    </section>
+
+    <!-- LESSON -->
+    <section id="screen-lesson" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="lessonTitle">Leçon</h2>
+        <div style="min-width:180px">
+          <div class="progress"><div class="bar" id="progressBar"></div></div>
+        </div>
+      </div>
+      <p id="lessonObjectives" class="muted"></p>
+      <div id="itemHost"></div>
+      <div class="row" style="justify-content:space-between; margin-top:16px">
+        <button class="btn secondary" id="btnQuit">Quitter</button>
+        <button class="btn success" id="btnNext">Suivant</button>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section id="screen-results" class="hidden card">
+      <h2>Résultats</h2>
+      <p id="resultSummary"></p>
+      <div id="badgeBox" class="row"></div>
+      <div style="height:10px"></div>
+      <button class="btn" id="btnBackLevels">Retour aux niveaux</button>
+    </section>
+
+    <!-- PROFILE (light) -->
+    <section id="screen-profile" class="hidden card">
+      <h2>Profil</h2>
+      <p>XP total : <b id="pXP">0</b> — Streak : <b id="pStreak">0</b> — Niveaux débloqués : <b id="pUnlocked">1</b></p>
+      <div id="badgeList" class="row"></div>
+      <div style="height:10px"></div>
+      <button class="btn secondary" id="btnCloseProfile">Fermer</button>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /******************
+     * DATA (lessons) *
+     ******************/
+    const COURSE = {
+      title: "Sourate Al‑Ikhlâs – Parcours interactif",
+      levels: [
+        {
+          id: "L1",
+          title: "Contexte & mérites",
+          objectives: [
+            "Identifier la période et la cause de révélation",
+            "Reconnaître les mérites et usages (sunna)"
+          ],
+          badge: "Badge Contexte",
+          items: [
+            { type:"tf", prompt:"La sourate Al‑Ikhlâs est considérée comme équivalente à un tiers du Coran.", answer:true, explain:"Mentionné parmi ses mérites (1/3 du Coran)." },
+            { type:"mcq", prompt:"Quelle est la cause de révélation mentionnée ?", options:["Question des polythéistes : Qui est ton Seigneur ?","Conflit tribal à Médine","Demande des Ansar après Badr"], answer:0, explain:"Les polythéistes interrogèrent sur la nature et la parenté d’Allah." },
+            { type:"mcq", prompt:"La période de révélation de la sourate est :", options:["Mecquoise","Médinoise"], answer:0, explain:"Classée parmi les sourates mecquoises." },
+            { type:"cloze", prompt:"Thème général : la connaissance d’Allah en corrigeant le concept de _______ pur.", bank:["monothéisme","polythéisme","jurisprudence"], answer:"monothéisme", explain:"Le thème central est le monothéisme (Tawhîd) pur." },
+            { type:"mcq", prompt:"Dans quelle prière fait‑il partie de la sunna de la réciter ?", options:["Al‑Fajr","Dhuhr","‘Asr"], answer:0, explain:"Indiquée pour Al‑Fajr (ainsi que Al‑Maghrib, Al‑Witr, Tawwaf)." }
+          ]
+        },
+        {
+          id: "L2",
+          title: "Plan & verset pivot",
+          objectives: [
+            "Retenir la structure (1→4)",
+            "Identifier le verset pivot"
+          ],
+          badge: "Badge Plan",
+          items: [
+            { type:"mcq", prompt:"Combien de versets comporte Al‑Ikhlâs ?", options:["3","4","5"], answer:1, explain:"La sourate se compose de 4 versets." },
+            { type:"cloze", prompt:"Verset pivot : « قُلْ هُوَ اللّٰهُ ______ »", bank:["أَحَدٌ","صَمَدٌ","أَكْبَرُ"], answer:"أَحَدٌ", explain:"Le pivot : « Qul huwa Allahu Ahad »." },
+            { type:"tf", prompt:"Le plan général traite du monothéisme pur.", answer:true, explain:"La sourate expose le Tawhîd pur." }
+          ]
+        },
+        {
+          id: "L3",
+          title: "Lexique & grammaire",
+          objectives: [
+            "Comprendre As‑Samad & Kufuwan",
+            "Appliquer une règle simple"
+          ],
+          badge: "Badge Lexique",
+          items: [
+            { type:"match", prompt:"Associe chaque terme à sa définition :", pairs:[
+                { left:"As‑Samad", rights:["Celui vers qui on se dirige pour combler nos besoins","Un égal, correspondant"], answer:"Celui vers qui on se dirige pour combler nos besoins" },
+                { left:"Kufuwan", rights:["Un égal, correspondant","Celui vers qui on se dirige pour combler nos besoins"], answer:"Un égal, correspondant" }
+              ], explain:"Définitions issues des clés linguistiques."
+            },
+            { type:"mcq", prompt:"Le « Lam » suivi du verbe au mudâri‘ majzûm exprime :", options:["Le futur","La négation du passé","L’interrogation"], answer:1, explain:"Règle de grammaire/balâgha mentionnée dans la fiche." },
+            { type:"cloze", prompt:"As‑Samad : Celui vers qui on se ______ pour combler nos besoins.", bank:["dirige","détourne","cache"], answer:"dirige", explain:"Formulation exacte des clés linguistiques." }
+          ]
+        },
+        {
+          id: "L4",
+          title: "Notions & enseignements",
+          objectives: [
+            "Différencier Allah des créatures",
+            "Retenir les enseignements clés"
+          ],
+          badge: "Badge Enseignements",
+          items: [
+            { type:"tf", prompt:"Allah n’est pas comparable à l’Homme.", answer:true, explain:"Allah est Unique et sans semblable." },
+            { type:"tf", prompt:"Une qualité d’Allah peut être un défaut pour l’Homme (et inversement).", answer:true, explain:"Notion explicitement signalée." },
+            { type:"mcq", prompt:"Quel enseignement est exact ?", options:[
+              "C’est à Lui que je dois adresser toutes mes demandes.",
+              "Je peux répartir mes demandes entre les créatures et Allah.",
+              "Il n’y a pas d’obligation d’orienter ses demandes vers Allah."
+            ], answer:0, explain:"L’enseignement clé est de s’adresser à Allah pour toutes nos demandes." },
+            { type:"cloze", prompt:"Allah est ______ ; rien ne Lui ressemble.", bank:["Unique","Multiple","Comparable"], answer:"Unique", explain:"Premier enseignement : l’Unicité d’Allah." }
+          ]
+        },
+        {
+          id: "L5",
+          title: "Conséquences",
+          objectives: [
+            "Classer les effets de la mise en pratique"
+          ],
+          badge: "Badge Conséquences",
+          items: [
+            { type:"classify", prompt:"Classe les éléments en Positif / Négatif :", leftTitle:"Positif", rightTitle:"Négatif",
+              cards:["Réalisation du Tawhîd","Amour d’Allah","Protection/Guérison","Proche du shirk","Mal de l’invisible","Loin de l’amour d’Allah"],
+              leftCorrect:["Réalisation du Tawhîd","Amour d’Allah","Protection/Guérison"],
+              rightCorrect:["Proche du shirk","Mal de l’invisible","Loin de l’amour d’Allah"],
+              explain:"Conséquences indiquées dans la fiche."
+            },
+            { type:"mcq", prompt:"La réalisation du Tawhîd est :", options:["La première condition de validation des actes","La dernière étape optionnelle","Sans effet sur les actes"], answer:0, explain:"C’est la première condition de validation des actes." }
+          ]
+        },
+        {
+          id: "L6",
+          title: "Mise en pratique",
+          objectives: [
+            "Agir : délaissement et développement"
+          ],
+          badge: "Badge Mise en pratique",
+          items: [
+            { type:"mcq", prompt:"À abandonner de suite :", options:["Toute forme de polythéisme (shirk)","La récitation de la sourate","Les invocations du matin"], answer:0, explain:"Délaissement prioritaire : tout shirk." },
+            { type:"mcq", prompt:"À diminuer :", options:["Demander l’aide des créatures","Réciter Al‑Ikhlâs","Se rappeler d’Allah"], answer:0, explain:"Réduire la dépendance aux créatures." },
+            { type:"mcq", prompt:"À commencer :", options:["Faire un acte caché que seul Allah sait","Rien changer","Chercher l’approbation des gens"], answer:0, explain:"Commencer par une œuvre sincère et cachée." },
+            { type:"mcq", prompt:"À augmenter :", options:["La récitation d’Al‑Ikhlâs aux différents moments de la journée","Les plaintes devant les gens","La recherche d’éloges"], answer:0, explain:"Multiplier la récitation comme indiqué." }
+          ]
+        }
+      ]
+    };
+
+    /*****************
+     * STATE & UTIL  *
+     *****************/
+    const $ = sel => document.querySelector(sel);
+    const appState = {
+      xp: parseInt(localStorage.getItem("xp")||"0",10),
+      lives: 3,
+      streak: parseInt(localStorage.getItem("streak")||"0",10),
+      unlocked: JSON.parse(localStorage.getItem("unlocked")||"["+JSON.stringify(COURSE.levels[0].id)+"]"),
+      currentLevel: null,
+      currentIndex: 0,
+      score: 0,
+      badges: JSON.parse(localStorage.getItem("badges")||"[]")
+    };
+    function saveProgress(){
+      localStorage.setItem("xp", appState.xp);
+      localStorage.setItem("streak", appState.streak);
+      localStorage.setItem("unlocked", JSON.stringify(appState.unlocked));
+      localStorage.setItem("badges", JSON.stringify(appState.badges));
+    }
+    function showToast(msg){
+      const t = $("#toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(()=>{t.style.display="none"}, 1600);
+    }
+
+    /*****************
+     * NAVIGATION    *
+     *****************/
+    const screens = ["#screen-home","#screen-levels","#screen-lesson","#screen-results","#screen-profile"];
+    function goto(id){
+      screens.forEach(s => $(s).classList.add("hidden"));
+      $(id).classList.remove("hidden");
+      updateHUD();
+    }
+    function updateHUD(){
+      $("#xp").textContent = appState.xp;
+      $("#lives").textContent = appState.lives;
+      $("#streak").textContent = appState.streak;
+    }
+    function renderLevels(){
+      const host = $("#levels");
+      host.innerHTML = "";
+      COURSE.levels.forEach((lvl, idx) => {
+        const locked = !appState.unlocked.includes(lvl.id);
+        const card = document.createElement("div");
+        card.className = "card level-card";
+        card.innerHTML = `
+          <h3>${lvl.title}</h3>
+          <p class="muted">${lvl.objectives.join(" • ")}</p>
+          <div class="row" style="justify-content:space-between">
+            <div class="badge">🏅 ${lvl.badge}</div>
+            <button class="btn ${locked?'secondary':''}" ${locked?'disabled':''} data-id="${lvl.id}">${locked?'Verrouillé':'Commencer'}</button>
+          </div>
+        `;
+        card.querySelector("button").addEventListener("click", () => {
+          if(locked) return;
+          startLesson(lvl.id);
+        });
+        host.appendChild(card);
+      });
+    }
+
+    /*****************
+     * LESSON FLOW   *
+     *****************/
+    function startLesson(id){
+      const level = COURSE.levels.find(l=>l.id===id);
+      appState.currentLevel = level;
+      appState.currentIndex = 0;
+      appState.score = 0;
+      appState.lives = 3;
+      goto("#screen-lesson");
+      $("#lessonTitle").textContent = `${level.title}`;
+      $("#lessonObjectives").textContent = level.objectives.join(" • ");
+      $("#progressBar").style.width = "0%";
+      renderCurrentItem();
+    }
+
+    function renderCurrentItem(){
+      const level = appState.currentLevel;
+      const i = appState.currentIndex;
+      const total = level.items.length;
+      $("#progressBar").style.width = `${Math.round(100*(i/total))}%`;
+      const item = level.items[i];
+      const host = $("#itemHost");
+      host.innerHTML = "";
+
+      const wrap = document.createElement("div");
+      wrap.className = "item";
+      wrap.innerHTML = `<div style="font-weight:700">${item.prompt}</div>`;
+
+      const fb = document.createElement("div");
+      fb.className = "feedback";
+      wrap.appendChild(fb);
+
+      // helpers
+      const endItem = (correct, reason) => {
+        $("#btnNext").disabled = false;
+        if(correct){
+          appState.xp += 10;
+          appState.score += 1;
+          fb.classList.add("ok"); fb.classList.remove("no");
+          fb.textContent = "✅ Juste ! " + (reason||"");
+        }else{
+          appState.lives -= 1;
+          appState.streak = 0;
+          fb.classList.add("no"); fb.classList.remove("ok");
+          fb.textContent = "❌ Presque… " + (reason||"");
+        }
+        fb.style.display = "block";
+        saveProgress();
+        updateHUD();
+        if(appState.lives<=0){
+          $("#btnNext").textContent = "Réessayer la leçon";
+        }else{
+          $("#btnNext").textContent = (appState.currentIndex === level.items.length-1) ? "Voir résultats" : "Suivant";
+        }
+      };
+
+      // item renderers
+      if(item.type==="tf"){
+        const row = document.createElement("div");
+        row.className = "options";
+        ["Vrai","Faux"].forEach((lab,idx)=>{
+          const btn = document.createElement("div");
+          btn.className = "option";
+          btn.textContent = lab;
+          btn.addEventListener("click",()=>{
+            const user = (idx===0);
+            const ok = (user === item.answer);
+            btn.classList.add(ok?"correct":"wrong");
+            endItem(ok, item.explain||"");
+          });
+          row.appendChild(btn);
+        });
+        wrap.appendChild(row);
+      }
+
+      if(item.type==="mcq"){
+        const row = document.createElement("div");
+        row.className = "options";
+        item.options.forEach((opt, idx)=>{
+          const btn = document.createElement("div");
+          btn.className = "option";
+          btn.textContent = opt;
+          btn.addEventListener("click",()=>{
+            const ok = (idx === item.answer);
+            btn.classList.add(ok?"correct":"wrong");
+            endItem(ok, item.explain||"");
+          });
+          row.appendChild(btn);
+        });
+        wrap.appendChild(row);
+      }
+
+      if(item.type==="cloze"){
+        const bank = document.createElement("div"); bank.className="row";
+        (item.bank||[]).forEach(word=>{
+          const b = document.createElement("button");
+          b.className = "btn secondary";
+          b.textContent = word;
+          b.addEventListener("click",()=>{
+            const ok = (word === item.answer);
+            endItem(ok, item.explain||"");
+          });
+          bank.appendChild(b);
+        });
+        const hint = document.createElement("p");
+        hint.className = "muted";
+        hint.innerHTML = "Choisis le bon mot pour compléter la phrase.";
+        wrap.appendChild(hint);
+        wrap.appendChild(bank);
+      }
+
+      if(item.type==="match"){
+        const list = document.createElement("div"); list.className="grid";
+        item.pairs.forEach(pair=>{
+          const row = document.createElement("div"); row.className="row";
+          const left = document.createElement("div"); left.className="kbd"; left.textContent = pair.left;
+          const sel = document.createElement("select");
+          sel.className="btn secondary";
+          sel.innerHTML = `<option value="">— choisir —</option>` + pair.rights.map(r=>`<option>${r}</option>`).join("");
+          row.appendChild(left);
+          row.appendChild(sel);
+          list.appendChild(row);
+        });
+        const validate = document.createElement("button");
+        validate.className = "btn success";
+        validate.textContent = "Valider";
+        validate.addEventListener("click",()=>{
+          const selects = list.querySelectorAll("select");
+          let all = true;
+          selects.forEach((s, idx)=>{
+            const correct = item.pairs[idx].answer;
+            if(s.value !== correct){ all = false; }
+          });
+          endItem(all, item.explain||"");
+        });
+        wrap.appendChild(list);
+        wrap.appendChild(document.createElement("div")).style.height="6px";
+        wrap.appendChild(validate);
+      }
+
+      if(item.type==="classify"){
+        const area = document.createElement("div"); area.className="dropzones";
+        const left = document.createElement("div"); left.className="zone"; left.dataset.zone="left";
+        const right = document.createElement("div"); right.className="zone"; right.dataset.zone="right";
+        const lt = document.createElement("h4"); lt.textContent = item.leftTitle || "Positif";
+        const rt = document.createElement("h4"); rt.textContent = item.rightTitle || "Négatif";
+        left.appendChild(lt); right.appendChild(rt);
+        area.appendChild(left); area.appendChild(right);
+
+        const pool = document.createElement("div"); pool.className="row";
+        (item.cards||[]).forEach(c=>{
+          const el = document.createElement("div");
+          el.className = "drag"; el.textContent = c; el.draggable = true;
+          el.addEventListener("dragstart", e=>{ e.dataTransfer.setData("text/plain", c); e.dataTransfer.setData("id", Math.random()); e.target.classList.add("dragging"); });
+          el.addEventListener("dragend", e=>{ e.target.classList.remove("dragging"); });
+          pool.appendChild(el);
+        });
+
+        [left,right].forEach(z=>{
+          z.addEventListener("dragover", e=>{ e.preventDefault(); });
+          z.addEventListener("drop", e=>{
+            e.preventDefault();
+            const txt = e.dataTransfer.getData("text/plain");
+            const dragged = [...pool.children, ...left.children, ...right.children].find(x=>x.textContent===txt && x.classList.contains("drag"));
+            if(dragged){ z.appendChild(dragged); }
+          });
+        });
+
+        const validate = document.createElement("button");
+        validate.className = "btn success";
+        validate.textContent = "Valider";
+        validate.addEventListener("click",()=>{
+          const leftItems = [...left.querySelectorAll(".drag")].map(x=>x.textContent);
+          const rightItems = [...right.querySelectorAll(".drag")].map(x=>x.textContent);
+          const leftOK = (item.leftCorrect||[]).every(x=>leftItems.includes(x));
+          const rightOK = (item.rightCorrect||[]).every(x=>rightItems.includes(x));
+          const all = leftOK && rightOK && (leftItems.length + rightItems.length === (item.cards||[]).length);
+          endItem(all, item.explain||"");
+        });
+
+        wrap.appendChild(pool);
+        wrap.appendChild(area);
+        wrap.appendChild(document.createElement("div")).style.height="6px";
+        wrap.appendChild(validate);
+      }
+
+      host.appendChild(wrap);
+      $("#btnNext").disabled = true;
+    }
+
+    function nextItemOrEnd(){
+      const level = appState.currentLevel;
+      if(appState.lives<=0){
+        showToast("Plus de vies. Recommence la leçon.");
+        startLesson(level.id);
+        $("#progressBar").style.width = "0%";
+        return;
+      }
+      if(appState.currentIndex < level.items.length-1){
+        appState.currentIndex += 1;
+        renderCurrentItem();
+      }else{
+        finishLesson();
+      }
+    }
+
+    function finishLesson(){
+      const level = appState.currentLevel;
+      const total = level.items.length;
+      const rate = appState.score/total;
+      const ok = rate >= 0.7;
+      goto("#screen-results");
+      $("#resultSummary").innerHTML = `Tu as répondu correctement à <b>${appState.score}/${total}</b> items (${Math.round(rate*100)}%).<br/>XP + <b>${appState.score*10}</b>.`;
+
+      const badgeBox = $("#badgeBox");
+      badgeBox.innerHTML = "";
+      if(ok){
+        appState.streak += 1;
+        if(!appState.badges.includes(level.badge)){
+          appState.badges.push(level.badge);
+        }
+        const nextIdx = COURSE.levels.findIndex(l=>l.id===level.id) + 1;
+        const next = COURSE.levels[nextIdx];
+        if(next && !appState.unlocked.includes(next.id)){
+          appState.unlocked.push(next.id);
+          badgeBox.innerHTML = `<div class="badge">🎉 ${level.badge} obtenu</div> <div class="badge">🔓 ${next.title} débloqué</div>`;
+        }else{
+          badgeBox.innerHTML = `<div class="badge">🎉 ${level.badge} obtenu</div>`;
+        }
+      }else{
+        appState.streak = 0;
+        badgeBox.innerHTML = `<div class="badge">💡 Revois la leçon puis réessaie (≥ 70 % pour valider)</div>`;
+      }
+      saveProgress();
+      updateHUD();
+    }
+
+    /*************
+     * PROFILE   *
+     *************/
+    function openProfile(){
+      $("#pXP").textContent = appState.xp;
+      $("#pStreak").textContent = appState.streak;
+      $("#pUnlocked").textContent = appState.unlocked.length;
+      const list = $("#badgeList");
+      list.innerHTML = "";
+      appState.badges.forEach(b => {
+        const t = document.createElement("div");
+        t.className = "badge";
+        t.textContent = "🏅 " + b;
+        list.appendChild(t);
+      });
+      goto("#screen-profile");
+    }
+
+    /*************
+     * BINDINGS  *
+     *************/
+    $("#start").addEventListener("click", ()=>{ goto("#screen-levels"); renderLevels(); });
+    $("#btnBackLevels").addEventListener("click", ()=>{ goto("#screen-levels"); renderLevels(); });
+    $("#btnQuit").addEventListener("click", ()=>{ goto("#screen-levels"); renderLevels(); });
+    $("#btnNext").addEventListener("click", nextItemOrEnd);
+    $("#btnProfile").addEventListener("click", openProfile);
+    $("#btnCloseProfile").addEventListener("click", ()=>goto("#screen-levels"));
+
+    // Initial hydrate
+    updateHUD();
+  </script>
+</body>
+</html>
